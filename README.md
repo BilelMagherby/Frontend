@@ -15,7 +15,7 @@ In another terminal:
 npm run dev
 ```
 
-Open the local URL printed by Vite. The development server proxies API requests to `http://localhost:8889`; create an admin PIN on first launch. Both TaskFlow and Cash & Bank require backend authentication and persist records through the API.
+Open the local URL printed by Vite. The development server proxies API requests to `http://localhost:8889`; its predev build configures Cash & Bank to use that proxy too. Create an admin PIN on first launch. Both TaskFlow and Cash & Bank require backend authentication and persist records through the API.
 
 ## Production configuration
 

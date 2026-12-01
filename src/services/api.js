@@ -1,5 +1,10 @@
-const API_BASE_URL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
-let accessToken = ''
+const API_BASE_URL = import.meta.env.MODE === 'development'
+  ? ''
+  : (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const ACCESS_TOKEN_KEY = 'taskflow_access_token'
+let accessToken = window.localStorage.getItem(ACCESS_TOKEN_KEY) ||
+  window.sessionStorage.getItem(ACCESS_TOKEN_KEY) ||
+  ''
 
 function apiUrl(path) {
   return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
@@ -47,13 +52,25 @@ function jsonRequest(method, body) {
 
 export async function request(path, init = {}) {
   const url = new URL(path, window.location.origin)
-  const authAction = url.pathname === '/api/auth' && init.method?.toUpperCase() === 'POST'
-    ? JSON.parse(init.body || '{}').action
-    : ''
+  const isAuthRequest = url.pathname === '/api/auth'
+  const authBody = isAuthRequest && init.method?.toUpperCase() === 'POST'
+    ? JSON.parse(init.body || '{}')
+    : {}
   const body = await backendRequest(`${url.pathname}${url.search}`, init)
-  if (url.pathname === '/api/auth') {
-    accessToken = body?.token || ''
-    if (authAction === 'logout') accessToken = ''
+  if (isAuthRequest) {
+    if (authBody.action === 'logout' || (init.method?.toUpperCase() !== 'POST' && !body?.authed)) {
+      accessToken = ''
+      window.localStorage.removeItem(ACCESS_TOKEN_KEY)
+      window.sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+    } else if (body?.token) {
+      accessToken = body.token
+      if (authBody.action === 'login' || authBody.action === 'setup') {
+        window.localStorage.removeItem(ACCESS_TOKEN_KEY)
+        window.sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+        const storage = authBody.remember === false ? window.sessionStorage : window.localStorage
+        storage.setItem(ACCESS_TOKEN_KEY, accessToken)
+      }
+    }
   }
   return body
 }

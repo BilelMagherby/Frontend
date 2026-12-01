@@ -7,11 +7,12 @@
     "cash-bank-app"
   ],
   "scripts": {
-    "predev": "npm run build:cash-bank",
+    "predev": "npm run build:cash-bank:dev",
     "dev": "vite --host 0.0.0.0",
     "prebuild": "npm run build:cash-bank",
     "build": "vite build",
     "build:cash-bank": "npm run build --workspace=saudi-cash-control-dashboard -- --base=/cash-bank/ --outDir=../public/cash-bank --emptyOutDir",
+    "build:cash-bank:dev": "npm run build:cash-bank -- --mode development",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit"
   },
