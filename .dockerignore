@@ -1,0 +1,31 @@
+# Version control and editor files
+.git
+.gitignore
+.vscode
+.idea
+.claude
+
+# Dependencies are installed inside the image
+**/node_modules
+npm-debug.log*
+
+# Secrets: Jenkins passes the production .env to `docker build` as a BuildKit
+# secret. It must never be copied into the build context or an image layer.
+.env
+.env.*
+*.local
+
+# Build output is produced inside the image
+dist
+public/cash-bank
+
+# Vercel-only files: the serverless function in api/ is not part of the static
+# bundle (the backend at VITE_API_URL serves /api/*)
+api
+.vercel
+
+# CI / tooling files not needed in the image
+Dockerfile
+.dockerignore
+Jenkinsfile
+README.md
