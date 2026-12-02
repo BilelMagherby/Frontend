@@ -16,6 +16,7 @@ function authorizationHeaders() {
 
 async function backendRequest(path, init = {}) {
   let response
+  let text
   try {
     response = await fetch(apiUrl(path), {
       cache: 'no-store',
@@ -23,11 +24,14 @@ async function backendRequest(path, init = {}) {
       ...init,
       headers: { ...authorizationHeaders(), ...init.headers },
     })
-  } catch {
+    text = await response.text()
+  } catch (cause) {
+    if (cause?.name === 'AbortError') {
+      throw new Error('The TaskFlow backend request timed out. Check the API URL and try again.')
+    }
     throw new Error('Could not connect to the TaskFlow backend. Check the API URL and try again.')
   }
 
-  const text = await response.text()
   let body = null
   if (text) {
     try {

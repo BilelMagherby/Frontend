@@ -1,26 +1,56 @@
 import { Icon } from '../../components/ui/Icon.jsx'
 import { Button } from '../../components/ui/Button.jsx'
+import { NATHEEL_KHALEEJ_PROJECTS } from '../../utils/constants.js'
 
-export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
+export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets, onExportAll, exporting = false }) {
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
-  const byId = new Map(assets.map((asset) => [asset.id, asset]))
-  const projectStorage = [
-    { name: 'Natheel Gulf', size: '3.6 MB', count: 3, color: '#2563eb', ratio: 46 },
-    { name: 'Hajiss Cafe Outlet', size: '3.0 MB', count: 2, color: '#d97706', ratio: 39 },
-    { name: 'Dani Square', size: '1.1 MB', count: 1, color: '#0891b2', ratio: 14 },
-    { name: 'Hajiss Cafe Holding Block', size: '32.1 KB', count: 1, color: '#7c3aed', ratio: 1 },
-  ]
-  const recent = [
-    ['gulf-zatca'],
-    ['gulf-crn'],
-    ['gulf-presentations'],
-    ['gulf-dani-presentation'],
-    ['gulf-hajiss-spreadsheet', 'Hail_Cafes_Influencers_Database.xlsx'],
-    ['gulf-hajiss-suppliers'],
-  ]
-    .map(([id, name]) => ({ ...byId.get(id), name: name || byId.get(id)?.name }))
-    .filter((asset) => asset.id)
-  const activity = [8, 12, 9, 15, 11, 18, 12, 22, 16, 14, 25, 18, 21, 17, 29, 20, 24, 19, 32, 23, 27, 21, 35, 29, 24, 38, 31, 35, 43, 48]
+  const countProjectFiles = (projectId) => {
+    const nodeIds = new Set([projectId])
+    let foundChild = true
+    while (foundChild) {
+      foundChild = false
+      for (const node of nodes) {
+        if (nodeIds.has(node.parent) && !nodeIds.has(node.id)) {
+          nodeIds.add(node.id)
+          foundChild = true
+        }
+      }
+    }
+    return assets.filter((asset) => nodeIds.has(asset.node)).length
+  }
+  const projectStorage = NATHEEL_KHALEEJ_PROJECTS.map((project) => ({
+    ...project,
+    count: countProjectFiles(project.id),
+  }))
+  const maxProjectFiles = Math.max(...projectStorage.map((project) => project.count), 1)
+  const recent = assets.slice(0, 6)
+  const activity = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date()
+    day.setHours(0, 0, 0, 0)
+    day.setDate(day.getDate() - (29 - index))
+    return assets.filter((asset) => {
+      const added = new Date(asset.added)
+      return !Number.isNaN(added.getTime()) && added.toDateString() === day.toDateString()
+    }).length
+  })
+  const maxActivity = Math.max(...activity, 1)
+  const bytes = assets.reduce((total, asset) => {
+    const match = String(asset.size || '').match(/^([\d.]+)\s*(bytes?|kb|mb|gb)$/i)
+    if (!match) return total
+    const units = { byte: 1, bytes: 1, kb: 1024, mb: 1024 ** 2, gb: 1024 ** 3 }
+    return total + Number(match[1]) * units[match[2].toLowerCase()]
+  }, 0)
+  const totalSize =
+    bytes === 0
+      ? '0 B'
+      : bytes < 1024 ** 2
+        ? `${(bytes / 1024).toFixed(1)} KB`
+        : `${(bytes / 1024 ** 2).toFixed(1)} MB`
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+  const recentlyAdded = assets.filter((asset) => {
+    const added = new Date(asset.added).getTime()
+    return !Number.isNaN(added) && added >= sevenDaysAgo
+  }).length
 
   return (
     <section aria-labelledby="gulf-overview-title" className="gulf-overview">
@@ -29,12 +59,17 @@ export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
           <span className="gulf-eyebrow">
             <Icon name="dashboard" size={14} /> CORE HUB
           </span>
-          <h1 id="gulf-overview-title">Overview</h1>
-          <p>Everything stored in the Data Bank.</p>
+          <h1 id="gulf-overview-title">Natheel Gulf Data Bank</h1>
+          <p>Natheel Khaleej and its five project file libraries.</p>
         </div>
-        <Button onClick={onOpenAssets}>
-          <Icon name="folder" size={15} /> Browse files
-        </Button>
+        <div className="gulf-overview-actions">
+          <Button disabled={exporting} onClick={onExportAll}>
+            <Icon name="download" size={15} /> {exporting ? 'Preparing backup…' : 'Export all data & files'}
+          </Button>
+          <Button onClick={onOpenAssets}>
+            <Icon name="folder" size={15} /> Browse files
+          </Button>
+        </div>
       </header>
       <div className="gulf-overview-metrics">
         <article className="gulf-overview-metric">
@@ -42,55 +77,53 @@ export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
             <Icon name="file-text" size={18} />
           </span>
           <span className="gulf-overview-metric-label">Files stored</span>
-          <strong>7</strong>
+          <strong>{assets.length}</strong>
         </article>
         <article className="gulf-overview-metric">
           <span className="gulf-overview-metric-icon green">
             <Icon name="database" size={18} />
           </span>
           <span className="gulf-overview-metric-label">Total size</span>
-          <strong>7.7 MB</strong>
+          <strong>{totalSize}</strong>
         </article>
         <article className="gulf-overview-metric">
           <span className="gulf-overview-metric-icon violet">
             <Icon name="folder" size={18} />
           </span>
           <span className="gulf-overview-metric-label">Active projects</span>
-          <strong>8 / 8</strong>
+          <strong>{NATHEEL_KHALEEJ_PROJECTS.length}</strong>
         </article>
         <article className="gulf-overview-metric">
           <span className="gulf-overview-metric-icon amber">
             <Icon name="clock" size={18} />
           </span>
           <span className="gulf-overview-metric-label">Added in the last 7 days</span>
-          <strong>4</strong>
+          <strong>{recentlyAdded}</strong>
         </article>
       </div>
       <div className="gulf-overview-grid">
         <section className="gulf-overview-card">
           <div className="gulf-overview-card-heading">
             <div>
-              <h2>Storage by project</h2>
-              <p>Files and storage used</p>
+              <h2>Files by project</h2>
+              <p>Documents stored in each project folder</p>
             </div>
             <Icon name="chart" size={18} />
           </div>
           <div className="gulf-storage-list">
             {projectStorage.map((project) => (
-              <div className="gulf-storage-item" key={project.name}>
-                <div className="gulf-storage-label">
+              <button className="gulf-storage-item" key={project.id} onClick={() => onOpenAssets(project.id)} type="button">
+                <span className="gulf-storage-label">
                   <span>
                     <i style={{ background: project.color }} />
                     {project.name}
                   </span>
-                  <b>
-                    {project.size} · {project.count}
-                  </b>
-                </div>
-                <div className="gulf-storage-track">
-                  <i style={{ width: `${project.ratio}%`, background: project.color }} />
-                </div>
-              </div>
+                  <b>{project.count} files</b>
+                </span>
+                <span className="gulf-storage-track">
+                  <i style={{ width: `${(project.count / maxProjectFiles) * 100}%`, background: project.color }} />
+                </span>
+              </button>
             ))}
           </div>
         </section>
@@ -107,14 +140,14 @@ export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
               <Icon name="file-text" size={17} />
             </span>
             <span>PDF</span>
-            <b>5</b>
+            <b>{assets.filter((asset) => asset.type === 'PDF').length}</b>
           </div>
           <div className="gulf-type-row">
             <span className="gulf-type-icon spreadsheet">
               <Icon name="table" size={17} />
             </span>
-            <span>Spreadsheets &amp; data</span>
-            <b>2</b>
+            <span>Other files</span>
+            <b>{assets.filter((asset) => asset.type !== 'PDF').length}</b>
           </div>
         </section>
         <section className="gulf-overview-card gulf-activity-card">
@@ -125,13 +158,13 @@ export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
             </div>
             <Icon name="chart" size={18} />
           </div>
-          <div aria-label="File activity from October 3, 2026 to today" className="gulf-activity-chart" role="img">
+          <div aria-label="File activity for the last 30 days" className="gulf-activity-chart" role="img">
             {activity.map((height, index) => (
-              <i key={index} style={{ height: `${height}%` }} />
+              <i key={index} style={{ height: `${height ? Math.max(4, (height / maxActivity) * 100) : 0}%` }} />
             ))}
           </div>
           <div className="gulf-chart-axis">
-            <span>Oct 3, 2026</span>
+            <span>30 days ago</span>
             <span>Today</span>
           </div>
         </section>
@@ -139,7 +172,7 @@ export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
           <div className="gulf-overview-card-heading">
             <div>
               <h2>Recent files</h2>
-              <p>Latest assets added to the Data Bank</p>
+              <p>Latest files added to the Data Bank</p>
             </div>
             <Button className="gulf-recent-link" onClick={onOpenAssets}>
               View all <Icon name="arrow-right" size={14} />
@@ -147,7 +180,7 @@ export function GulfCoreHubOverview({ assets = [], nodes = [], onOpenAssets }) {
           </div>
           <div className="gulf-recent-list">
             {recent.map((asset) => (
-              <button className="gulf-recent-file" key={asset.id} onClick={onOpenAssets} type="button">
+              <button className="gulf-recent-file" key={asset.id} onClick={() => onOpenAssets(asset.node || 'natheel-gulf')} type="button">
                 <span className={`gulf-file-type ${asset.type === 'PDF' ? 'pdf' : 'sheet'}`}>
                   <Icon name="file-text" size={17} />
                 </span>

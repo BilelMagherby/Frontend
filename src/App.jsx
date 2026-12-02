@@ -8,6 +8,7 @@ import {
   PAGES,
   ALL_ROLE_PERMISSIONS,
   GULF_INITIAL_NODES,
+  ensureNatheelKhaleejStructure,
 } from './utils/constants.js'
 import { migrateLegacyBrowserData } from './services/legacyBrowserMigration.js'
 import { isLate, endOf, normalize, today } from './utils/helpers.js'
@@ -243,21 +244,26 @@ export function App() {
 
   useEffect(() => {
     let active = true
-    request('/api/auth')
-      .then(async (data) => {
-        if (data.authed && data.activeUser?.isAdmin) {
-          try {
-            const migrated = await migrateLegacyBrowserData(data.activeUser)
-            if (migrated.migrated && (migrated.documents || migrated.files)) {
-              setToast(`Moved ${migrated.documents} record(s) and ${migrated.files} file(s) to the shared backend.`)
-            }
-          } catch (cause) {
-            if (active) setError(`Could not migrate saved browser data to the backend: ${cause.message}`)
-          }
-        }
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 15000)
+    request('/api/auth', { signal: controller.signal })
+      .then((data) => {
+        window.clearTimeout(timeout)
         if (active) setAuth(data)
+        if (active && data.authed && data.activeUser?.isAdmin) {
+          void migrateLegacyBrowserData(data.activeUser)
+            .then((migrated) => {
+              if (active && migrated.migrated && (migrated.documents || migrated.files)) {
+                setToast(`Moved ${migrated.documents} record(s) and ${migrated.files} file(s) to the shared backend.`)
+              }
+            })
+            .catch((cause) => {
+              if (active) setError(`Could not migrate saved browser data to the backend: ${cause.message}`)
+            })
+        }
       })
       .catch((cause) => {
+        window.clearTimeout(timeout)
         if (active) {
           setAuth({
             configured: false,
@@ -268,23 +274,24 @@ export function App() {
       })
     return () => {
       active = false
+      window.clearTimeout(timeout)
+      controller.abort()
     }
   }, [])
 
-  async function completeAuthentication(nextAuth) {
-    if (nextAuth.activeUser?.isAdmin) {
-      try {
-        const migrated = await migrateLegacyBrowserData(nextAuth.activeUser)
-        if (migrated.migrated && (migrated.documents || migrated.files)) {
-          setToast(`Moved ${migrated.documents} record(s) and ${migrated.files} file(s) to the shared backend.`)
-        }
-      } catch (cause) {
-        setError(`Could not migrate saved browser data to the backend: ${cause.message}`)
-      }
-    }
+  function completeAuthentication(nextAuth) {
     const permissions = nextAuth.activeUser?.permissions || []
     setPage(nextAuth.activeUser?.isAdmin ? 'dash' : permissions[0] || 'dash')
     setAuth(nextAuth)
+    if (nextAuth.activeUser?.isAdmin) {
+      void migrateLegacyBrowserData(nextAuth.activeUser)
+        .then((migrated) => {
+          if (migrated.migrated && (migrated.documents || migrated.files)) {
+            setToast(`Moved ${migrated.documents} record(s) and ${migrated.files} file(s) to the shared backend.`)
+          }
+        })
+        .catch((cause) => setError(`Could not migrate saved browser data to the backend: ${cause.message}`))
+    }
   }
 
   async function saveRoleUsers(users) {
@@ -362,8 +369,12 @@ export function App() {
           ) {
             throw new Error('Stored Natheel Gulf data has an invalid format.')
           }
+          const nodes = ensureNatheelKhaleejStructure(result.data.nodes)
+          if (JSON.stringify(nodes) !== JSON.stringify(result.data.nodes)) {
+            await api.patch('gulf/main', { nodes })
+          }
           if (!active) return
-          setGulfNodes(result.data.nodes)
+          setGulfNodes(nodes)
           setGulfAssets(result.data.assets)
           setGulfContacts(result.data.contacts || [])
         }

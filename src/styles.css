@@ -218,6 +218,10 @@ aside {
   transform: translateX(1px);
 }
 
+.natheel-gulf-parent .natheel-gulf-project-name {
+  font-weight: 700;
+}
+
 .natheel-gulf-project-icon {
   display: grid;
   width: 25px;
@@ -5451,6 +5455,13 @@ tr:hover td {
   gap: 16px;
 }
 
+.gulf-overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .gulf-overview-heading h1 {
   margin: 5px 0 3px;
   font-size: clamp(24px, 2.4vw, 30px);
@@ -5569,6 +5580,23 @@ tr:hover td {
   gap: 15px;
 }
 
+.gulf-storage-item {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.gulf-storage-item:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
 .gulf-storage-label {
   display: flex;
   align-items: center;
@@ -5601,6 +5629,7 @@ tr:hover td {
 }
 
 .gulf-storage-track {
+  display: block;
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
@@ -7061,7 +7090,7 @@ tr:hover td {
     align-items: flex-start;
   }
 
-  .gulf-overview-heading > .btn {
+  .gulf-overview-actions {
     flex: 0 0 auto;
   }
 

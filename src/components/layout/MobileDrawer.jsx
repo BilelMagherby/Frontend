@@ -1,7 +1,6 @@
 import { Icon } from '../ui/Icon.jsx'
 import { NatheelGulfNav } from '../navigation/NatheelGulfNav.jsx'
 import { FoodicsManagementNav } from '../navigation/FoodicsManagementNav.jsx'
-import { GULF_PROJECT_NODES } from '../../utils/constants.js'
 
 export function MobileDrawer({
   isOpen,
@@ -72,7 +71,7 @@ export function MobileDrawer({
               id="natheel-gulf-mobile-sections"
               mobile
               onSelect={(projectId) => {
-                setGulfSelectedNode(GULF_PROJECT_NODES[projectId] || 'natheel-gulf')
+                setGulfSelectedNode(projectId)
                 setGulfActiveSection('files')
                 setPage('gulf')
                 onClose()

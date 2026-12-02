@@ -46,21 +46,79 @@ export const ROLE_PERMISSION_LABELS = Object.fromEntries([
   ['cashbank', 'Cash & Bank'],
 ])
 
-export const NATHEEL_GULF_SECTIONS = [
-  ['hajiss', 'Hajiss cafe Holding Block'],
-  ['odin', 'ÖDÜN Pide'],
-  ['ghalia', 'Ghalia'],
-  ['danny', 'dani Square'],
+export const NATHEEL_KHALEEJ_PROJECTS = [
+  { id: 'dani-square', name: 'Dani Square', color: '#0891b2' },
+  { id: 'hajiss', name: 'Hajiss', color: '#b45309' },
+  { id: 'bakeology', name: 'Bakeology', color: '#7c3aed' },
+  { id: 'ghalia', name: 'Ghalia Chocolate (Ghalia)', color: '#db2777' },
+  { id: 'yougoloun', name: 'Yougoloun', color: '#2563eb' },
 ]
-
-export const GULF_PROJECT_NODES = {
-  hajiss: 'hajiss-holding',
-  odin: 'odun-pide',
-  ghalia: 'ghalia',
-  danny: 'dani-square',
-}
 
 export const GULF_INITIAL_NODES = [
   { id: 'natheel-gulf', name: 'Natheel Gulf', parent: null, color: '#d99b18' },
+  { id: 'natheel-khaleej', name: 'Natheel Khaleej', parent: 'natheel-gulf', color: '#b45309' },
   { id: 'unfiled', name: 'Unfiled files', parent: 'natheel-gulf', color: '#94a3b8' },
+  ...NATHEEL_KHALEEJ_PROJECTS.map(({ id, name, color }) => ({
+    id,
+    name,
+    parent: 'natheel-khaleej',
+    color,
+  })),
 ]
+
+export function ensureNatheelKhaleejStructure(nodes) {
+  const nextNodes = nodes.map((node) => ({ ...node }))
+  const nodesById = new Map(nextNodes.map((node) => [node.id, node]))
+
+  if (!nodesById.has('natheel-gulf')) {
+    const root = { ...GULF_INITIAL_NODES[0] }
+    nextNodes.push(root)
+    nodesById.set(root.id, root)
+  } else {
+    nodesById.get('natheel-gulf').parent = null
+  }
+
+  const khaleej = nodesById.get('natheel-khaleej')
+  if (khaleej) {
+    khaleej.name = 'Natheel Khaleej'
+    khaleej.parent = 'natheel-gulf'
+  } else {
+    const parent = { ...GULF_INITIAL_NODES[1] }
+    nextNodes.push(parent)
+    nodesById.set(parent.id, parent)
+  }
+
+  for (const defaultNode of GULF_INITIAL_NODES.slice(2)) {
+    const node = nodesById.get(defaultNode.id)
+    if (node) {
+      node.name = defaultNode.name
+      node.parent = defaultNode.parent
+      continue
+    }
+
+    const addedNode = { ...defaultNode }
+    nextNodes.push(addedNode)
+    nodesById.set(addedNode.id, addedNode)
+  }
+
+  const projectAliases = [
+    { id: 'dani-square', pattern: /dani\s*square/i },
+    { id: 'hajiss', pattern: /hajiss/i },
+    { id: 'bakeology', pattern: /bakeology/i },
+    { id: 'ghalia', pattern: /ghalia/i },
+    { id: 'yougoloun', pattern: /yougoloun/i },
+  ]
+  for (const { id, pattern } of projectAliases) {
+    for (const node of nextNodes) {
+      if (
+        node.id !== id &&
+        ['natheel-gulf', 'natheel-khaleej'].includes(node.parent) &&
+        pattern.test(node.name)
+      ) {
+        node.parent = id
+      }
+    }
+  }
+
+  return nextNodes
+}

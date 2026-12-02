@@ -68,4 +68,6 @@ TaskFlow and Cash & Bank save records and audit history in the shared backend da
 
 The Natheel Gulf Email Client stores contacts through the backend and sends text-only messages using the connected Gmail account. The signed-in user needs the Mails permission and a configured Gmail connection; attachments are not supported in this composer.
 
+The Natheel Gulf Data Bank can export a ZIP backup containing uploaded files grouped by project and a `manifest.json` with asset metadata. Assets without a stored file reference are included in the manifest and identified as metadata-only.
+
 For local development, configure `CLICKUP_API_TOKEN` in `Backend/.env` and restart the backend. On Vercel, configure it as a server environment variable and redeploy. Never expose the token in a `VITE_` variable or commit it. Gmail and Google Meet/Zoom account integrations require server-side OAuth configuration.

@@ -1,7 +1,7 @@
 import { Icon } from '../ui/Icon.jsx'
-import { NATHEEL_GULF_SECTIONS, GULF_PROJECT_NODES } from '../../utils/constants.js'
+import { NATHEEL_KHALEEJ_PROJECTS } from '../../utils/constants.js'
 
-export function NatheelGulfNav({ id, open, onToggle, projects = [], filters, page, selectedNode, onSelectRoot, onSelect, mobile = false }) {
+export function NatheelGulfNav({ id, open, onToggle, page, selectedNode, onSelectRoot, onSelect, mobile = false }) {
   return (
     <div className={`natheel-gulf-nav${mobile ? ' mobile-natheel-gulf-nav' : ''}`}>
       <div className={`natheel-gulf-trigger${page === 'gulf' ? ' on' : ''}`}>
@@ -14,23 +14,31 @@ export function NatheelGulfNav({ id, open, onToggle, projects = [], filters, pag
         </button>
       </div>
       {open && (
-        <div aria-label="Natheel Gulf projects" className="natheel-gulf-sections" id={id}>
+        <div aria-label="Natheel Gulf Data Bank sections" className="natheel-gulf-sections" id={id}>
+          <button
+            aria-current={selectedNode === 'natheel-khaleej' ? 'location' : undefined}
+            className={`natheel-gulf-section natheel-gulf-parent${selectedNode === 'natheel-khaleej' ? ' on' : ''}`}
+            onClick={() => onSelect('natheel-khaleej')}
+            type="button"
+          >
+            <span className="natheel-gulf-project-icon" style={{ '--project-color': '#b45309' }}><Icon name="folder" size={13} /></span>
+            <span className="natheel-gulf-project-name">Natheel Khaleej</span>
+            <Icon className="natheel-gulf-project-chevron" name="chevron-right" size={13} />
+          </button>
           <span className="natheel-gulf-sections-label">Projects</span>
-          {NATHEEL_GULF_SECTIONS.map(([projectId, label]) => {
-            const project = projects.find((item) => item.id === projectId)
-            const selected = GULF_PROJECT_NODES[projectId] === selectedNode
+          {NATHEEL_KHALEEJ_PROJECTS.map((project) => {
+            const selected = project.id === selectedNode
             return (
               <button
                 aria-current={selected ? 'location' : undefined}
                 className={`natheel-gulf-section${selected ? ' on' : ''}`}
-                disabled={!project}
-                key={projectId}
+                key={project.id}
                 onClick={() => onSelect(project.id)}
-                title={project ? `Show tasks for ${label}` : `${label} is not configured in Projects`}
+                title={`Browse files for ${project.name}`}
                 type="button"
               >
-                <span className="natheel-gulf-project-icon" style={{ '--project-color': project?.color || '#64748b' }}><Icon name="folder" size={13} /></span>
-                <span className="natheel-gulf-project-name">{label}</span>
+                <span className="natheel-gulf-project-icon" style={{ '--project-color': project.color }}><Icon name="folder" size={13} /></span>
+                <span className="natheel-gulf-project-name">{project.name}</span>
                 <Icon className="natheel-gulf-project-chevron" name="chevron-right" size={13} />
               </button>
             )

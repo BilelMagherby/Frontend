@@ -1,9 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../components/ui/Icon.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { api } from '../../services/api.js'
+import { buildNatheelGulfArchive } from '../../utils/natheelGulfExport.js'
 import { GulfCoreHubOverview } from './GulfCoreHubOverview.jsx'
 import { EmailClientPage } from './EmailClientPage.jsx'
+
+function isKhaleejProjectNode(nodeById, nodeId) {
+  let current = nodeById.get(nodeId)
+  while (current) {
+    if (current.parent === 'natheel-khaleej') return true
+    current = nodeById.get(current.parent)
+  }
+  return false
+}
 
 export function NatheelGulfPage({
   nodes = [],
@@ -23,19 +33,40 @@ export function NatheelGulfPage({
   onError,
 }) {
   const [query, setQuery] = useState('')
+  const [uploadNode, setUploadNode] = useState('')
   const [pendingFiles, setPendingFiles] = useState([])
   const [uploadLabel, setUploadLabel] = useState('Internal')
   const [uploadTags, setUploadTags] = useState('')
   const [uploadDescription, setUploadDescription] = useState('')
   const [isDraggingFiles, setIsDraggingFiles] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const uploadInput = useRef(null)
-  const nodeById = new Map(nodes.map((node) => [node.id, node]))
+  const hasSyncedInitialProject = useRef(false)
+  const previousSelectedNode = useRef(selectedNode)
+  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes])
+  const projectNodes = useMemo(
+    () => nodes.filter((node) => isKhaleejProjectNode(nodeById, node.id)),
+    [nodes, nodeById]
+  )
   const getDescendantIds = (nodeId) => {
     const children = nodes.filter((node) => node.parent === nodeId)
     return [nodeId, ...children.flatMap((child) => getDescendantIds(child.id))]
   }
   const scopedNodeIds = new Set(getDescendantIds(selectedNode))
+  useEffect(() => {
+    if (!nodes.length) return
+    if (!hasSyncedInitialProject.current) {
+      hasSyncedInitialProject.current = true
+      previousSelectedNode.current = selectedNode
+      setUploadNode(isKhaleejProjectNode(nodeById, selectedNode) ? selectedNode : '')
+      return
+    }
+    if (previousSelectedNode.current !== selectedNode) {
+      previousSelectedNode.current = selectedNode
+      setUploadNode(isKhaleejProjectNode(nodeById, selectedNode) ? selectedNode : '')
+    }
+  }, [nodeById, nodes.length, selectedNode])
   const visibleAssets = assets.filter(
     (asset) =>
       scopedNodeIds.has(asset.node) &&
@@ -87,6 +118,10 @@ export function NatheelGulfPage({
     }
   }
   const uploadFiles = async () => {
+    if (!uploadNode) {
+      onError?.('Choose a project folder before saving files.')
+      return
+    }
     setUploading(true)
     const records = []
     let completed = 0
@@ -99,7 +134,7 @@ export function NatheelGulfPage({
           fileId: uploaded.id,
           name: file.name,
           description: uploadDescription.trim() || file.type || 'Uploaded asset',
-          node: selectedNode,
+          node: uploadNode,
           security: uploadLabel,
           size: sizeLabel(file.size),
           uploadedBy: currentUser?.name || 'Unknown user',
@@ -133,6 +168,35 @@ export function NatheelGulfPage({
         onToast(`${records.length} file${records.length === 1 ? '' : 's'} uploaded to the shared asset library.`)
       }
       setUploading(false)
+    }
+  }
+  const exportAllData = async () => {
+    setExporting(true)
+    try {
+      const archive = await buildNatheelGulfArchive({
+        assets,
+        nodes,
+        downloadFile: api.downloadFile,
+      })
+      const url = URL.createObjectURL(new Blob([archive], { type: 'application/zip' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `Natheel-Gulf-Data-Bank-${new Date().toISOString().slice(0, 10)}.zip`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+      const metadataOnlyCount = assets.filter((asset) => !asset.fileId).length
+      onToast(
+        `${assets.length - metadataOnlyCount} file${assets.length - metadataOnlyCount === 1 ? '' : 's'} and metadata for ${assets.length} asset${assets.length === 1 ? '' : 's'} saved to a ZIP backup.${
+          metadataOnlyCount ? ` ${metadataOnlyCount} asset${metadataOnlyCount === 1 ? '' : 's'} had no stored file.` : ''
+        }`
+      )
+    } catch (error) {
+      onError?.(`Could not create the Data Bank backup: ${error.message}`)
+    } finally {
+      setExporting(false)
     }
   }
   return (
@@ -211,7 +275,16 @@ export function NatheelGulfPage({
         type="file"
       />
       {activeSection === 'overview' ? (
-        <GulfCoreHubOverview assets={assets} nodes={nodes} onOpenAssets={() => setActiveSection('files')} />
+        <GulfCoreHubOverview
+          assets={assets}
+          exporting={exporting}
+          nodes={nodes}
+          onExportAll={exportAllData}
+          onOpenAssets={(nodeId) => {
+            if (nodeId) setSelectedNode(nodeId)
+            setActiveSection('files')
+          }}
+        />
       ) : activeSection === 'ingestion' ? (
         <section aria-labelledby="gulf-upload-title" className="gulf-ingestion">
           <header className="gulf-page-heading">
@@ -227,16 +300,16 @@ export function NatheelGulfPage({
             <div className="gulf-ingestion-fields">
               <label className="gulf-ingestion-field">
                 <span>Project</span>
-                <select onChange={(event) => setSelectedNode(event.target.value)} value={selectedNode}>
-                  {nodes
-                    .filter((node) => node.id !== 'unfiled')
-                    .map((node) => (
-                      <option key={node.id} value={node.id}>
-                        {getNodePath(node)}
-                      </option>
-                    ))}
+                <select onChange={(event) => setUploadNode(event.target.value)} value={uploadNode}>
+                  <option disabled value="">Choose a project folder</option>
+                  {projectNodes.map((node) => (
+                    <option key={node.id} value={node.id}>
+                      {getNodePath(node)}
+                    </option>
+                  ))}
                   <option value="unfiled">No project (unfiled)</option>
                 </select>
+                <small>Choose the matching project folder before uploading files.</small>
               </label>
               <fieldset className="gulf-ingestion-field gulf-label-field">
                 <legend>Label</legend>
@@ -325,8 +398,8 @@ export function NatheelGulfPage({
               </ul>
             )}
             <div className="gulf-ingestion-actions">
-              <Button className="p" disabled={!pendingFiles.length || uploading} onClick={uploadFiles}>
-                <Icon name="upload" size={15} /> {uploading ? 'Uploading…' : 'Upload'}
+              <Button className="p" disabled={!pendingFiles.length || !uploadNode || uploading} onClick={uploadFiles}>
+                <Icon name="upload" size={15} /> {uploading ? 'Saving…' : 'Save to Data Bank'}
               </Button>
               <Button
                 disabled={!pendingFiles.length && !uploadTags && !uploadDescription}
@@ -353,17 +426,20 @@ export function NatheelGulfPage({
               <span className="gulf-eyebrow">
                 <Icon name="folder" size={14} /> ENTERPRISE WORKSPACE
               </span>
-              <h1>Enterprise Asset Architecture</h1>
-              <p>Structure for core operations, child projects and the files filed under each.</p>
+              <h1>Natheel Khaleej Project Areas</h1>
+              <p>Choose the correct project folder to find or upload its files.</p>
             </div>
             <div className="gulf-heading-actions">
               <Button onClick={() => setActiveSection('ingestion')}>
                 <Icon name="upload" size={15} /> Upload files
               </Button>
-              <Button onClick={() => addProject('natheel-gulf')}>
-                <Icon name="plus" size={15} /> New Core Project
+              <Button disabled={exporting} onClick={exportAllData}>
+                <Icon name="download" size={15} /> {exporting ? 'Preparing backup…' : 'Download full backup'}
               </Button>
-              <Button disabled={selectedNode === 'unfiled'} onClick={() => addProject(selectedNode)}>
+              <Button onClick={() => addProject('natheel-khaleej')}>
+                <Icon name="plus" size={15} /> New Khaleej Project
+              </Button>
+              <Button disabled={selectedNode === 'natheel-gulf' || selectedNode === 'unfiled'} onClick={() => addProject(selectedNode)}>
                 <Icon name="plus" size={15} /> New Sub-Project
               </Button>
             </div>
